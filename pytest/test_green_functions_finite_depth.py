@@ -86,6 +86,7 @@ def test_high_freq_vs_low_freq():
     decomp = gf.find_best_exponential_decomposition(k*depth, method="python")
     def compute_matrices(gf_singularities):
         adjoint_double_layer = True
+        robin_coefficients = np.zeros(mesh.nb_faces, dtype=np.complex128)
         S, K = gf._init_matrices(
             (mesh.nb_faces, mesh.nb_faces), early_dot_product=True
         )
@@ -95,6 +96,7 @@ def test_high_freq_vs_low_freq():
                 mesh.faces_centers, mesh.faces_normals,
                 mesh.faces_areas, mesh.faces_radiuses,
                 *mesh.quadrature_points,
+                robin_coefficients,
                 k, depth,
                 *gf.all_tabulation_parameters,
                 gf.finite_depth_method_index, decomp,

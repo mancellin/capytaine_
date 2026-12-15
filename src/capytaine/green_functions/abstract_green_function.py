@@ -17,7 +17,7 @@ from abc import ABC, abstractmethod
 
 import numpy as np
 
-from capytaine.tools.array_backend import array_namespace
+from capytaine.tools.array_backend import array_namespace, complex_dtype
 
 
 class GreenFunctionEvaluationError(Exception):
@@ -94,15 +94,7 @@ class AbstractGreenFunction(ABC):
         # Helper for the Fortran-based implementations, which fill
         # Fortran-ordered NumPy arrays in place. Green functions using another
         # array library do not need to call it.
-        if self.floating_point_precision == "float32":
-            dtype = "complex64"
-        elif self.floating_point_precision == "float64":
-            dtype = "complex128"
-        else:
-            raise NotImplementedError(
-                    f"Unsupported floating point precision: {self.floating_point_precision}"
-                    )
-
+        dtype = complex_dtype(self.matrices_array_backend, self.floating_point_precision)
         S = np.zeros(shape, order="F", dtype=dtype)
         K = np.zeros((1 if early_dot_product else 3, shape[0], shape[1]), order="F", dtype=dtype)
         return S, K

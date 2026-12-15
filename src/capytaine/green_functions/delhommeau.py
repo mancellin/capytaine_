@@ -20,6 +20,7 @@ from importlib import import_module
 
 import numpy as np
 
+from capytaine.tools.array_backend import complex_dtype
 from capytaine.tools.prony_decomposition import find_best_exponential_decomposition, PronyDecompositionFailure
 from capytaine.tools.cache_on_disk import cache_directory
 
@@ -326,6 +327,7 @@ class Delhommeau(AbstractGreenFunction):
     def evaluate_rankine_only(
             self,
             mesh1, mesh2, *,
+            robin_coefficients=None,
             adjoint_double_layer=True, early_dot_product=True,
             ):
         r"""Construct the matrices between mesh1 (that can also be a list of points)
@@ -345,6 +347,9 @@ class Delhommeau(AbstractGreenFunction):
             of points as an array of shape (n, 3) can be passed.
         mesh2: MeshLike
             mesh of the source body (over which the source distribution is integrated)
+        robin_coefficients: complex-valued array of shape (nb_faces_mesh_2,), optional
+            For each face of mesh 2, the Robin coefficient associated with the boundary condition on this face.
+            It None, Robin coefficients are all zero, all faces are Neumann boundary conditions.
         adjoint_double_layer: bool, optional
             compute double layer for direct method (F) or adjoint double layer
             for indirect method (T) matrices (default: True)
@@ -357,6 +362,10 @@ class Delhommeau(AbstractGreenFunction):
         tuple of real-valued numpy arrays
             the matrices :math:`S` and :math:`K`
         """
+        if robin_coefficients is None:
+            dtype = complex_dtype(self.matrices_array_backend, self.floating_point_precision)
+            robin_coefficients = np.zeros(mesh2.nb_faces, dtype=dtype)
+
         collocation_points, early_dot_product_normals = \
                 self._get_colocation_points_and_normals(mesh1, mesh2, adjoint_double_layer)
 
@@ -370,6 +379,7 @@ class Delhommeau(AbstractGreenFunction):
                 mesh2.faces_centers, mesh2.faces_normals,
                 mesh2.faces_areas,   mesh2.faces_radiuses,
                 *mesh2.quadrature_points,
+                robin_coefficients,
                 adjoint_double_layer,
                 S, K)
 
@@ -389,6 +399,7 @@ class Delhommeau(AbstractGreenFunction):
     def evaluate(
             self, mesh1, mesh2, *,
             free_surface=0.0, water_depth=np.inf, wavenumber=1.0,
+            robin_coefficients=None,
             adjoint_double_layer=True, early_dot_product=True,
             ):
         r"""The main method of the class, called by the engine to assemble the influence matrices.
@@ -415,6 +426,9 @@ class Delhommeau(AbstractGreenFunction):
             constant depth of water (default: :math:`+\infty`)
         wavenumber: float, optional
             wavenumber (default: 1.0)
+        robin_coefficients: complex-valued array of shape (nb_faces_mesh_2,), optional
+            For each face of mesh 2, the Robin coefficient associated with the boundary condition on this face.
+            It None, Robin coefficients are all zero, all faces are Neumann boundary conditions.
         adjoint_double_layer: bool, optional
             compute double layer for direct method (F) or adjoint double layer for indirect method (T) matrices (default: True)
         early_dot_product: boolean, optional
@@ -427,6 +441,10 @@ class Delhommeau(AbstractGreenFunction):
             the matrices :math:`S` and :math:`K`
             the dtype of the matrix can be real or complex and depends on self.floating_point_precision
         """
+
+        if robin_coefficients is None:
+            dtype = complex_dtype(self.matrices_array_backend, self.floating_point_precision)
+            robin_coefficients = np.zeros(mesh2.nb_faces, dtype=dtype)
 
         if free_surface == np.inf:  # No free surface, only a single Rankine source term
             if water_depth != np.inf:
@@ -492,6 +510,7 @@ class Delhommeau(AbstractGreenFunction):
             mesh2.faces_centers, mesh2.faces_normals,
             mesh2.faces_areas,   mesh2.faces_radiuses,
             *mesh2.quadrature_points,
+            robin_coefficients,
             wavenumber, water_depth,
             *self.all_tabulation_parameters,
             self.finite_depth_method_index, prony_decomposition, self.dispersion_relation_roots,

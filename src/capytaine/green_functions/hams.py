@@ -15,6 +15,7 @@ from importlib import import_module
 from scipy.optimize import brentq
 import numpy as np
 
+from capytaine.tools.array_backend import complex_dtype
 from capytaine.green_functions.abstract_green_function import AbstractGreenFunction, GreenFunctionEvaluationError
 
 
@@ -49,8 +50,13 @@ class LiangWuNoblesseGF(AbstractGreenFunction):
     def evaluate(
             self, mesh1, mesh2, *,
             free_surface=0.0, water_depth=np.inf, wavenumber,
+            robin_coefficients=None,
             adjoint_double_layer=True, early_dot_product=True,
             ):
+
+        if robin_coefficients is None:
+            dtype = complex_dtype(self.matrices_array_backend, self.floating_point_precision)
+            robin_coefficients = np.zeros(mesh2.nb_faces, dtype=dtype)
 
         if free_surface == np.inf or water_depth < np.inf:
             raise NotImplementedError("LiangWuNoblesseGF() is only implemented for infinite depth with a free surface")
@@ -73,6 +79,7 @@ class LiangWuNoblesseGF(AbstractGreenFunction):
             mesh2.faces_centers, mesh2.faces_normals,
             mesh2.faces_areas,   mesh2.faces_radiuses,
             *mesh2.quadrature_points,
+            robin_coefficients,
             wavenumber, np.inf,
             *self.all_tabulation_parameters,
             self.dummy_param, self.prony_decomposition, self.dispersion_relation_roots,
@@ -136,8 +143,13 @@ class FinGreen3D(AbstractGreenFunction):
     def evaluate(
             self, mesh1, mesh2, *,
             free_surface=0.0, water_depth=np.inf, wavenumber,
+            robin_coefficients=None,
             adjoint_double_layer=True, early_dot_product=True,
             ):
+
+        if robin_coefficients is None:
+            dtype = complex_dtype(self.matrices_array_backend, self.floating_point_precision)
+            robin_coefficients = np.zeros(mesh2.nb_faces, dtype=dtype)
 
         if free_surface == np.inf or water_depth == np.inf:
             raise NotImplementedError("FinGreen3D is only implemented for finite depth with a free surface.")
@@ -163,6 +175,7 @@ class FinGreen3D(AbstractGreenFunction):
             mesh2.faces_centers, mesh2.faces_normals,
             mesh2.faces_areas,   mesh2.faces_radiuses,
             *mesh2.quadrature_points,
+            robin_coefficients,
             wavenumber, water_depth,
             *self.all_tabulation_parameters,
             self.finite_depth_method_index, self.prony_decomposition, dispersion_relation_roots,

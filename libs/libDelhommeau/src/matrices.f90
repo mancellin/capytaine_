@@ -30,6 +30,7 @@ contains
       nb_vertices, nb_faces, vertices, faces,                         &
       centers, normals, areas, radiuses,                              &
       nb_quad_points, quad_points, quad_weights,                      &
+      robin_coefficients,                                             &
       wavenumber, depth,                                              &
       tabulation_nb_integration_points,                               &
       tabulation_grid_shape,                                          &
@@ -60,6 +61,8 @@ contains
     integer,                                                intent(in) :: nb_quad_points
     real(kind=pre), dimension(nb_faces, nb_quad_points, 3), intent(in) :: quad_points
     real(kind=pre), dimension(nb_faces, nb_quad_points),    intent(in) :: quad_weights
+
+    complex(kind=pre), dimension(nb_faces),   intent(in) :: robin_coefficients
 
     ! Solver parameters
     integer,                                  intent(in) :: gf_singularities
@@ -309,12 +312,18 @@ contains
 
         if (size(K, 1) == 1) then  ! early_dot_product=True
           if (adjoint_double_layer) then
-            K(1, I, J) = MINUS_ONE_OVER_FOURPI * DOT_PRODUCT(dot_product_normals(I, :), int_nablaG(:))
+            K(1, I, J) = K(1, I, J) + MINUS_ONE_OVER_FOURPI * ( &
+                           dot_product(dot_product_normals(I, :), int_nablaG(:)) + robin_coefficients(J) * int_G &
+            )
           else
-            K(1, I, J) = MINUS_ONE_OVER_FOURPI * DOT_PRODUCT(dot_product_normals(J, :), int_nablaG(:))
+            K(1, I, J) = K(1, I, J) + MINUS_ONE_OVER_FOURPI * ( &
+                           dot_product(dot_product_normals(J, :), int_nablaG(:)) + robin_coefficients(J) * int_G &
+            )
           endif
         else
-          K(:, I, J) = MINUS_ONE_OVER_FOURPI * int_nablaG(:)
+          K(:, I, J) = K(:, I, J) + MINUS_ONE_OVER_FOURPI * ( &
+                         int_nablaG(:) + robin_coefficients(J) * int_G * normals(J, :)  &
+          )
         endif
 
       end do  ! loop on I
@@ -328,6 +337,7 @@ contains
       nb_vertices, nb_faces, vertices, faces,                         &
       centers, normals, areas, radiuses,                              &
       nb_quad_points, quad_points, quad_weights,                      &
+      robin_coefficients,                                             &
       adjoint_double_layer,                                           &
       S, K)
 
@@ -345,6 +355,8 @@ contains
     integer,                                                intent(in) :: nb_quad_points
     real(kind=pre), dimension(nb_faces, nb_quad_points, 3), intent(in) :: quad_points
     real(kind=pre), dimension(nb_faces, nb_quad_points),    intent(in) :: quad_weights
+
+    complex(kind=pre), dimension(nb_faces),                 intent(in) :: robin_coefficients
 
     logical,                                                intent(in) :: adjoint_double_layer
 
@@ -378,12 +390,18 @@ contains
 
         if (size(K, 1) == 1) then  ! early_dot_product=True
           if (adjoint_double_layer) then
-            K(1, I, J) = K(1, I, J) + MINUS_ONE_OVER_FOURPI * dot_product(dot_product_normals(I, :), int_nablaG_Rankine(:))
+            K(1, I, J) = K(1, I, J) + MINUS_ONE_OVER_FOURPI * ( &
+                           dot_product(dot_product_normals(I, :), int_nablaG_Rankine(:)) + robin_coefficients(J) * int_G_rankine  &
+            )
           else
-            K(1, I, J) = K(1, I, J) + MINUS_ONE_OVER_FOURPI * dot_product(dot_product_normals(J, :), int_nablaG_Rankine(:))
+            K(1, I, J) = K(1, I, J) + MINUS_ONE_OVER_FOURPI * ( &
+                           dot_product(dot_product_normals(J, :), int_nablaG_Rankine(:)) + robin_coefficients(J) * int_G_rankine  &
+            )
           endif
         else
-          K(:, I, J) = K(:, I, J) + MINUS_ONE_OVER_FOURPI * int_nablaG_Rankine(:)
+          K(:, I, J) = K(:, I, J) + MINUS_ONE_OVER_FOURPI * ( &
+                          int_nablaG_Rankine(:) + robin_coefficients(J) * int_G_rankine * normals(J, :)  &
+          )
         endif
       enddo
     enddo

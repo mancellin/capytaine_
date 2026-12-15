@@ -56,7 +56,12 @@ def is_numpy_namespace(xp):
 
 def complex_dtype(xp, dtype):
     """Complex dtype with the same precision as `dtype`."""
-    return xp.complex64 if dtype in (xp.float32, xp.complex64) else xp.complex128
+    if dtype in (xp.float32, xp.complex64, "float32"):
+        return xp.complex64
+    elif dtype in (xp.float64, xp.complex128, "float64"):
+        return xp.complex128
+    else:
+        raise NotImplementedError(f"Unsupported data type: {dtype}")
 
 
 def as_complex(x):
